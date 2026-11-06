@@ -46,6 +46,6 @@ fn unicode_scalar_checks() {
     let output=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/unicode-scalars");fs::create_dir_all(&output).unwrap();
     for (name,session) in [("scalars",&scalars),("json",&json)] {fs::write(output.join(format!("{name}.mjs")),clause_package::lower_javascript_v1(&session.checked_source_package().unwrap()).unwrap().module).unwrap();}
     fs::write(output.join("check.mjs"),js).unwrap();
-    let result=Command::new(std::env::var("BUN").unwrap()).arg("check.mjs").current_dir(&output).output().unwrap();fs::write(output.join("bun.stderr"),&result.stderr).unwrap();
+    let result=Command::new(std::env::var_os("BUN").unwrap_or_else(|| "bun".into())).arg("check.mjs").current_dir(&output).output().unwrap();fs::write(output.join("bun.stderr"),&result.stderr).unwrap();
     assert!(result.status.success(),"{}",String::from_utf8_lossy(&result.stderr));
 }

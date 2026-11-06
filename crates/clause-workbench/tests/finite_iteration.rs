@@ -61,7 +61,7 @@ fn finite_collections_execute_padding_and_title_distance_in_native_and_bun() {
     }
     fs::write(output.join("effects.mjs"), "export const calls=[];export function end(){calls.push('end');return 3;}export function values(){calls.push('values');return ['a','b'];}export function index(){calls.push('index');return 1;}").unwrap();
     fs::write(output.join("check.mjs"), js).unwrap();
-    let result = Command::new(std::env::var("BUN").unwrap()).arg("check.mjs").current_dir(&output).output().unwrap();
+    let result = Command::new(std::env::var_os("BUN").unwrap_or_else(|| "bun".into())).arg("check.mjs").current_dir(&output).output().unwrap();
     fs::write(output.join("bun.stderr"), &result.stderr).unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }

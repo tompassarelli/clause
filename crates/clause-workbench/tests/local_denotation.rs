@@ -46,6 +46,6 @@ const w={id:1,'app-id':'app',title:'title'};
 assert.deepEqual(mark(mark(mark([],'A',w,'first'),'B',w,'second'),'a',w,'replacement'),[
 {subject:'@mark-a',window:w,'marked-at':'replacement'}, {subject:'@mark-b',window:w,'marked-at':'second'}]);
 "#).unwrap();
-    let result = Command::new(std::env::var("BUN").unwrap()).arg("check.mjs").current_dir(output).output().unwrap();
+    let result = Command::new(std::env::var_os("BUN").unwrap_or_else(|| "bun".into())).arg("check.mjs").current_dir(output).output().unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }

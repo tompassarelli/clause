@@ -185,6 +185,14 @@ pub(super) fn read(
     if !exported && !(head.contains('(') && (head.contains("):") || head.ends_with(')'))) {
         return Ok(None);
     }
+    if !exported
+        && head
+            .split('(')
+            .next()
+            .is_some_and(|name| name.contains(':') && !name.contains('<'))
+    {
+        return Ok(None);
+    }
     let error = |reason| CanonicalSourceErrorV1::InvalidCallable { origin, reason };
     let (name, signature) = head
         .split_once('(')

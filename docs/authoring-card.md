@@ -51,6 +51,85 @@ export missing-leaf(?node: Text, ?edge: Text, ?leaf: Text, ?summary: Text): Text
   "firn: '{?node} {?edge}' requires a leaf node\nUsage: firn {?node} {?edge} {?leaf}\n  {?summary}\n"
 ```
 
+## Checked Unicode scalar conversion
+
+codepoint(Text) accepts exactly one Unicode scalar and returns its F64 scalar value. from-codepoint(F64) accepts a finite integral scalar from 0 through 0x10ffff excluding surrogates and constructs Text. Invalid scalar arguments reject, without replacement or coercion. Source-owned JSON escape handling and byte-offset arithmetic can compose these operations.
+
+Catalog ID: `unicode-scalars`
+
+```clause
+export scalar(?value: Text): F64
+  codepoint(?value)
+
+export character(?value: F64): Text
+  from-codepoint(?value)
+
+export roundtrip(?value: Text): Text
+  from-codepoint(codepoint(?value))
+```
+
+## Finite integer ranges and checked indexing
+
+range(end) constructs ordered F64 integers from zero up to the exclusive end. The end must be finite, nonnegative and integral; the portable sequence count limit rejects oversized allocation. at(sequence, index) preserves the exact element contract and rejects invalid or out-of-range indices. Arguments evaluate once in source order. Existing folds express dynamic padding and row-by-row title distance in this complete source.
+
+Catalog ID: `finite-iteration`
+
+```clause
+export pad-right(?text: Text, ?width: F64): Text
+  ?length: count(characters(?text))
+  if(?length >= ?width, ?text,
+    fold(range(?width - ?length), ?text, ?padded, ?index, ?padded ++ " "))
+
+minimum(?left: F64, ?right: F64): F64
+  if(?left <= ?right, ?left, ?right)
+
+distance-row(?previous: Sequence<F64>, ?letter: Text, ?right: Sequence<Text>): Sequence<F64>
+  fold(range(count(?right)), [at(?previous, 0) + 1], ?row, ?column,
+    append(?row,
+      minimum(minimum(at(?row, ?column) + 1, at(?previous, ?column + 1) + 1),
+        at(?previous, ?column) + if(?letter = at(?right, ?column), 0, 1))))
+
+export title-distance(?left: Text, ?right: Text): F64
+  ?right-letters: characters(?right)
+  ?last-row: fold(characters(?left), range(count(?right-letters) + 1), ?previous, ?letter,
+    distance-row(?previous, ?letter, ?right-letters))
+  at(?last-row, count(?right-letters))
+
+export similarity(?left: Text, ?right: Text): F64
+  ?normalized-left: lowercase(?left)
+  ?normalized-right: lowercase(?right)
+  ?left-length: count(characters(?normalized-left))
+  ?right-length: count(characters(?normalized-right))
+  ?longest: if(?left-length >= ?right-length, ?left-length, ?right-length)
+  if(?longest = 0, 1, 1 - title-distance(?normalized-left, ?normalized-right) / ?longest)
+```
+
+## Strict local denotations
+
+Inside a callable body, `?name: expression` binds one value with its exact inferred type for subsequent lines. Evaluation is strict, once and in source order, including unused bindings. A final expression supplies the result. Duplicate, self-referential and unresolved names reject; procedure effects still require a procedure.
+
+Catalog ID: `local-denotation`
+
+```clause
+Window:
+  id: F64
+  app-id: Text
+  title: Text
+
+Mark:
+  subject: Text
+  window: Window
+  marked-at: Text
+
+export mark-window(?marks: Sequence<Mark>, ?letter: Text, ?window: Window, ?timestamp: Text): Sequence<Mark>
+  ?subject: "@mark-{lowercase(?letter)}"
+  ?mark: {subject: ?subject, window: ?window, marked-at: ?timestamp}
+  if(fold(?marks, false, ?found, ?existing, ?found or ?existing.subject = ?subject),
+    fold(?marks, [], ?updated, ?existing,
+      append(?updated, if(?existing.subject = ?subject, ?mark, ?existing))),
+    append(?marks, ?mark))
+```
+
 ## Typed callable composition
 
 A callable can invoke another checked pure callable in its source scope, including a later definition. Arguments evaluate once before the body; an unused argument may still fail. Conditional branches remain lazy, and private definitions remain private in generated JavaScript.
@@ -168,6 +247,67 @@ foreign when-enabled<Body: Record>(?condition: Delayed<nix,Bool>, ?body: Body): 
 export btop-module()
   {options: {myConfig: {modules: {btop: {enable: enable-option("Enable btop system monitor")}}}},
    config: when-enabled(enabled(), {environment: {systemPackages: [btop()]}})}
+```
+
+## Target equality and lazy conditionals
+
+Equality with a delayed operand checks the exact eventual type and target, then constructs delayed Bool. An if with delayed Bool constructs a target conditional with one exact eventual result type; target evaluation forces only its selected branch. Ordinary values may participate without changing their value, and mixed targets or branch types reject.
+
+Catalog ID: `delayed-predicates`
+
+```clause
+foreign polarity(): Text
+  construction: "nix"
+  get: "polarity"
+  from: "config"
+  failure: throw
+
+foreign selected(): Text
+  construction: "nix"
+  get: "selected"
+  from: "config"
+  failure: throw
+
+foreign unselected(): Text
+  construction: "nix"
+  get: "unselected"
+  from: "config"
+  failure: throw
+
+export dark()
+  polarity() = "dark"
+
+export mode()
+  if(polarity() = "dark", "1", "0")
+
+export lazy()
+  if(polarity() = "dark", selected(), unselected())
+```
+
+## Typed external root values
+
+A delayed foreign declaration uses bare `get: root` to reference its external root directly, with no arguments or member selection. The declared result remains the eventual value contract. Quoted `get: "root"` selects an ordinary member named root. Nix retains the actual external value and its target interpolation semantics; native and JavaScript execution reject delayed construction.
+
+Catalog ID: `foreign-root`
+
+```clause
+foreign location(): Text
+  construction: "nix"
+  get: root
+  from: "flakeRoot"
+  failure: throw
+
+foreign named-root(): Text
+  construction: "nix"
+  get: "root"
+  from: "config"
+  failure: throw
+
+export root-path()
+  "{location()}/settings.ini"
+
+export member-path()
+  "{named-root()}/settings.ini"
 ```
 
 ## Ordered arguments and typed foreign procedures
