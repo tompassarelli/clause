@@ -189,7 +189,7 @@ pub(super) fn read(
         && head
             .split('(')
             .next()
-            .is_some_and(|name| name.contains(':') && !name.contains('<'))
+            .is_some_and(|name| name.trim().is_empty() || (name.contains(':') && !name.contains('<')))
     {
         return Ok(None);
     }
